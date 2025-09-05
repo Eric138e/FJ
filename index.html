@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Total Deals — Telegram Join Gate</title>
+  <style>
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:0;background:#f8fafc}
+    .wrap{max-width:900px;margin:auto;padding:24px}
+    .card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);overflow:hidden}
+    .head{padding:18px 18px 8px}
+    .title{font-size:22px;font-weight:800}
+    .sub{color:#64748b;padding:0 18px 18px}
+    .row{display:flex;gap:12px;flex-wrap:wrap;padding:0 18px 18px}
+    .btn{appearance:none;border:none;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+    .primary{background:linear-gradient(135deg,#229ED9,#0ea5e9);color:#fff}
+    .ghost{background:#eef2f7;color:#0f172a}
+    .text{background:transparent;color:#64748b}
+    .lock{border-top:1px dashed #e5e7eb;padding:18px}
+    .locked{filter:blur(6px);pointer-events:none;user-select:none}
+    .ok{display:none}
+    .ok.show{display:block}
+    .meta{display:flex;justify-content:space-between;padding:12px 18px;border-top:1px solid #eef2f7;color:#64748b;font-size:12px}
+    code{background:#f1f5f9;padding:2px 6px;border-radius:6px}
+    .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:10000;font-weight:700;font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head"><div class="title">Total Deals — Join our Telegram to unlock</div></div>
+      <div class="sub">Login with Telegram, join the channel, then tap Verify. Content unlocks only if you're a member.</div>
+      <div class="row">
+        <button class="btn primary" id="btnJoin">Join Channel</button>
+        <button class="btn ghost" id="btnVerify">I Joined • Verify</button>
+        <button class="btn text" id="btnCopy">Copy invite link</button>
+      </div>
+      <div class="row">
+        <div id="tgLoginWidget"></div>
+      </div>
+      <div class="lock">
+        <div id="locked" class="locked">
+          <h3>🔒 Locked content sample</h3>
+          <ul>
+            <li>Private file download</li>
+            <li>Coupon code: <code>TG-VIP-10</code></li>
+            <li>Premium video embed</li>
+          </ul>
+        </div>
+        <div id="unlocked" class="ok">
+          <h3>✅ Unlocked</h3>
+          <p>Welcome! Here is your content:</p>
+          <pre style="white-space:pre-wrap;background:#0b1220;color:#e5e7eb;padding:12px;border-radius:12px">https://your-cdn.example.com/private-file.zip</pre>
+        </div>
+      </div>
+      <div class="meta"><span id="status">Not authenticated</span><span id="member">Member: —</span></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = ''; // same-origin API on Vercel
+    const CHANNEL_USERNAME = 'Total_Deals';
+    const BOT_USERNAME = 'TotalDealsBot';
+
+    let sessionToken = null; let userId = null;
+    const $status = document.getElementById('status');
+    const $member = document.getElementById('member');
+    const $locked = document.getElementById('locked');
+    const $ok = document.getElementById('unlocked');
+
+    function toast(m){ const el=document.createElement('div'); el.className='toast'; el.textContent=m; document.body.appendChild(el); setTimeout(()=>el.remove(),1700); }
+
+    (function loadWidget(){
+      const s = document.createElement('script');
+      s.src = 'https://telegram.org/js/telegram-widget.js?22';
+      s.async = true;
+      s.setAttribute('data-telegram-login', BOT_USERNAME);
+      s.setAttribute('data-size', 'large');
+      s.setAttribute('data-userpic', 'false');
+      s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+      s.setAttribute('data-request-access', 'write');
+      document.getElementById('tgLoginWidget').appendChild(s);
+    })();
+
+    window.onTelegramAuth = async function(user){
+      try{
+        const res = await fetch(`${API_BASE}/api/auth-telegram`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(user) });
+        if(!res.ok) throw 0;
+        const j = await res.json();
+        sessionToken = j.token; userId = j.uid;
+        $status.textContent = 'Authenticated as ' + (j.username || 'user');
+        toast('Authenticated');
+      }catch{ toast('Telegram auth failed'); }
+    }
+
+    function openTelegramJoin(){
+      const deep = `tg://resolve?domain=${CHANNEL_USERNAME}`;
+      const web  = `https://t.me/${CHANNEL_USERNAME}`;
+      const t = Date.now(); location.href = deep;
+      setTimeout(()=>{ if(Date.now()-t<1500) location.href = web; },700);
+    }
+
+    async function verify(){
+      if(!sessionToken || !userId){ toast('Login with Telegram first'); return; }
+      try{
+        const r = await fetch(`${API_BASE}/api/is-member?user_id=${encodeURIComponent(userId)}`, { headers:{ Authorization:'Bearer ' + sessionToken } });
+        const j = await r.json();
+        if(j.member){ $member.textContent='Member: YES'; $locked.style.display='none'; $ok.classList.add('show'); toast('Unlocked!'); }
+        else { $member.textContent='Member: NO'; toast('Please join then verify'); }
+      }catch{ toast('Verification error'); }
+    }
+
+    async function copyLink(){ try{ await navigator.clipboard.writeText(`https://t.me/${CHANNEL_USERNAME}`); toast('Invite link copied'); }catch{ toast('Copy failed'); } }
+
+    document.getElementById('btnJoin').addEventListener('click', openTelegramJoin);
+    document.getElementById('btnVerify').addEventListener('click', verify);
+    document.getElementById('btnCopy').addEventListener('click', copyLink);
+  </script>
+</body>
+</html>

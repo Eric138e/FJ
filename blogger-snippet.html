@@ -1,0 +1,119 @@
+<!-- TELEGRAM JOIN GATE (BLOGGER) -->
+<div id="tg-join-gate"></div>
+
+<style>
+  .tg-card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);overflow:hidden;font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+  .tg-head{padding:18px 18px 8px}
+  .tg-title{font-size:22px;font-weight:800;margin:0}
+  .tg-sub{color:#64748b;padding:0 18px 18px;margin:0}
+  .tg-row{display:flex;gap:12px;flex-wrap:wrap;padding:0 18px 18px}
+  .tg-btn{appearance:none;border:none;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .tg-primary{background:linear-gradient(135deg,#229ED9,#0ea5e9);color:#fff}
+  .tg-ghost{background:#eef2f7;color:#0f172a}
+  .tg-text{background:transparent;color:#64748b}
+  .tg-lock{border-top:1px dashed #e5e7eb;padding:18px}
+  .tg-locked{filter:blur(6px);pointer-events:none;user-select:none}
+  .tg-ok{display:none}
+  .tg-ok.tg-show{display:block}
+  .tg-meta{display:flex;justify-content:space-between;padding:12px 18px;border-top:1px solid #eef2f7;color:#64748b;font-size:12px}
+  .tg-code{background:#0b1220;color:#e5e7eb;padding:12px;border-radius:12px;white-space:pre-wrap}
+  .tg-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:99999;font-weight:700;font-size:13px}
+</style>
+
+<script>
+(function(){
+  var API_BASE = 'https://total-deals.vercel.app'; // your live Vercel URL
+  var CHANNEL_USERNAME = 'Total_Deals';            // without @
+  var BOT_USERNAME = 'TotalDealsBot';              // your bot username (without @)
+
+  var root = document.getElementById('tg-join-gate');
+  if(!root){ console.error('tg-join-gate container missing'); return; }
+
+  root.innerHTML = ''
+    + '<div class="tg-card">'
+    + '  <div class="tg-head"><h3 class="tg-title">Join our Telegram to unlock</h3></div>'
+    + '  <p class="tg-sub">Login with Telegram, join the channel, then tap Verify. Content unlocks only if you\'re a member.</p>'
+    + '  <div class="tg-row">'
+    + '    <button class="tg-btn tg-primary" id="tgBtnJoin">Join Channel</button>'
+    + '    <button class="tg-btn tg-ghost"   id="tgBtnVerify">I Joined • Verify</button>'
+    + '    <button class="tg-btn tg-text"    id="tgBtnCopy">Copy invite link</button>'
+    + '  </div>'
+    + '  <div class="tg-row"><div id="tgLoginWidget"></div></div>'
+    + '  <div class="tg-lock">'
+    + '    <div id="tgLocked" class="tg-locked">'
+    + '      <h4>🔒 Locked content</h4>'
+    + '      <ul><li>Private file download</li><li>Coupon: <code>TG-VIP-10</code></li><li>Premium video embed</li></ul>'
+    + '    </div>'
+    + '    <div id="tgUnlocked" class="tg-ok">'
+    + '      <h4>✅ Unlocked</h4>'
+    + '      <p>Welcome! Here is your content:</p>'
+    + '      <pre class="tg-code">https://your-cdn.example.com/private-file.zip</pre>'
+    + '    </div>'
+    + '  </div>'
+    + '  <div class="tg-meta"><span id="tgStatus">Not authenticated</span><span id="tgMember">Member: —</span></div>'
+    + '</div>';
+
+  function toast(m){ var el=document.createElement('div'); el.className='tg-toast'; el.textContent=m; document.body.appendChild(el); setTimeout(function(){ el.remove(); },1700); }
+  function $(id){ return document.getElementById(id); }
+
+  var sessionToken=null, userId=null;
+
+  (function loadWidget(){
+    var s = document.createElement('script');
+    s.src = 'https://telegram.org/js/telegram-widget.js?22';
+    s.async = true;
+    s.setAttribute('data-telegram-login', BOT_USERNAME);
+    s.setAttribute('data-size', 'large');
+    s.setAttribute('data-userpic', 'false');
+    s.setAttribute('data-onauth', 'tgOnAuth(user)');
+    s.setAttribute('data-request-access', 'write');
+    $('tgLoginWidget').appendChild(s);
+  })();
+
+  window.tgOnAuth = async function(user){
+    try{
+      var res = await fetch(API_BASE + '/api/auth-telegram', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(user)
+      });
+      if(!res.ok) throw 0;
+      var j = await res.json();
+      sessionToken = j.token; userId = j.uid;
+      $('tgStatus').textContent = 'Authenticated as ' + (j.username || 'user');
+      toast('Authenticated');
+    }catch(e){ toast('Telegram auth failed'); }
+  };
+
+  function openJoin(){
+    var deep='tg://resolve?domain='+CHANNEL_USERNAME;
+    var web='https://t.me/'+CHANNEL_USERNAME;
+    var t=Date.now(); location.href=deep;
+    setTimeout(function(){ if(Date.now()-t<1500) location.href=web; },700);
+  }
+
+  async function verify(){
+    if(!sessionToken||!userId){ toast('Login with Telegram first'); return; }
+    try{
+      var r = await fetch(API_BASE + '/api/is-member?user_id='+encodeURIComponent(userId), {
+        headers:{ Authorization:'Bearer '+sessionToken }
+      });
+      var j = await r.json();
+      if(j.member){
+        $('tgMember').textContent='Member: YES';
+        $('tgLocked').style.display='none';
+        $('tgUnlocked').classList.add('tg-show');
+        toast('Unlocked!');
+      } else {
+        $('tgMember').textContent='Member: NO';
+        toast('Please join then verify');
+      }
+    }catch(e){ toast('Verification error'); }
+  }
+
+  async function copyLink(){ try{ await navigator.clipboard.writeText('https://t.me/'+CHANNEL_USERNAME); toast('Invite link copied'); }catch(e){ toast('Copy failed'); } }
+
+  $('tgBtnJoin').addEventListener('click', openJoin);
+  $('tgBtnVerify').addEventListener('click', verify);
+  $('tgBtnCopy').addEventListener('click', copyLink);
+})();
+</script>
+<!-- /TELEGRAM JOIN GATE -->
